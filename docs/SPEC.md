@@ -1,7 +1,10 @@
-I want to build a small but production-grade multi-agent coding system from scratch. 
-Goal: a CLI tool that takes a natural-language coding task for a local git repository and produces a verified, reviewable change (diff or branch) using multiple coordinated agents.
+# Multi-Agent Coder: Specification
 
-### Core requirements (non-negotiable for “production-grade”)
+## Goal
+
+A CLI tool that takes a natural-language coding task for a local git repository and produces a verified, reviewable change (diff or branch) using multiple coordinated agents.
+
+## Core requirements
 1. Agent = model + harness. Do not treat the LLM as the whole agent.
 2. Hierarchical structure:
    - One Coordinator / Planner agent that never writes code. It decomposes the task, creates a plan that the graph uses to fan out workers, and synthesizes the final result.
@@ -33,9 +36,9 @@ Goal: a CLI tool that takes a natural-language coding task for a local git repos
    - No network tools are exposed to workers. OS-level network sandboxing is out of scope and must be listed as a known limitation.
    - No git push from workers.
 
-### Stack (fixed — do not substitute)
+## Stack (fixed)
 - Python 3.12
-- LangGraph (current release) for top-level orchestration only: state graph, parallel worker fan-out, human-approval interrupts, checkpointing. Check the current docs for the interrupt and fan-out APIs rather than relying on memory.
+- LangGraph (current release) for top-level orchestration only: state graph, parallel worker fan-out, human-approval interrupts, checkpointing.
 - Worker, Coordinator, and Verifier agent loops implemented in this codebase with the Anthropic client SDK (Messages API with tool use) behind a thin provider interface.
 - No prebuilt agents: no `create_react_agent`, no CrewAI, no Agent SDK.
 - Pydantic for plan and handoff schemas.
@@ -43,7 +46,7 @@ Goal: a CLI tool that takes a natural-language coding task for a local git repos
 - pytest for tests.
 - git worktrees via subprocess.
 
-### Scope limits (keep it small enough for focused work)
+## Scope limits
 - Support only one local git repo at a time.
 - Tasks should be medium-sized (e.g. “add a REST endpoint + tests”, “refactor this module”, “fix this bug and add a regression test”). No full project generation from scratch.
 - Use one strong model (or two) via API; do not try to train or fine-tune anything.
@@ -52,7 +55,7 @@ Goal: a CLI tool that takes a natural-language coding task for a local git repos
 - Minimal external dependencies beyond the stack above.
 - Strict disjoint file ownership means some tasks (e.g. two workers both needing to edit the same registration file) will fail at planning. This is acceptable for the MVP and should be documented as a known limitation.
 
-### Deliverables for the MVP
+## Deliverables for the MVP
 1. Working CLI entrypoint, e.g. `python -m multiagent "your task here" --repo /path/to/repo`
 2. Plan → approve → parallel workers in isolated worktrees → harness merge → verify → (optional fix worker) → synthesize → final diff/branch
 3. Clear file-based state and handoff protocol (files = source of truth)
@@ -62,7 +65,7 @@ Goal: a CLI tool that takes a natural-language coding task for a local git repos
 7. pytest coverage for the core orchestration paths and schema validation, using a scripted fake provider so all tests run without API calls
 8. Token and cost tracking per agent and per run, plus a small eval script that runs 5–10 fixed tasks on the sample repo and reports pass rate, cost, and duration
 
-### Design principles I care about
+## Design principles
 - The Coordinator should never execute code changes itself.
 - Workers should be as independent as possible; the Coordinator only routes and synthesizes.
 - The harness owns deterministic operations (worktree creation, merging, budget enforcement).
@@ -70,14 +73,3 @@ Goal: a CLI tool that takes a natural-language coding task for a local git repos
 - Prefer explicit contracts (what each agent is allowed to do, what it must produce) over clever prompt engineering alone.
 - Make the system easy to inspect and debug when it fails.
 - LangGraph is only the top-level state machine; the actual agent reasoning loops and tool-use cycles live in our own code using the Anthropic SDK.
-- A realistic timeline for a solid MVP with the above constraints is about one week of focused work. The eval and cost tracking are worth the extra time.
-
-Please start by proposing:
-1. High-level architecture and component diagram (text is fine)
-2. File/layout structure of the project
-3. Exact handoff schema and plan format (Pydantic models), including how disjoint file ownership is expressed
-4. How LangGraph will be used strictly for orchestration (nodes, edges, interrupts, checkpointing) while agent loops remain custom
-5. How the fake provider and budgets will be implemented so tests stay fast and deterministic
-6. A phased implementation plan that gets a working end-to-end path as early as possible
-
-Then we will implement it step by step. Do not generate the entire codebase in one shot.
